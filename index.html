@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pastelería Sofi - Gestión</title>
+    <style>
+        :root { --rosa: #ff85a2; --rosa-fuerte: #d53f8c; --verde: #2dce89; --rojo: #f5365c; --fondo: #f8f9fe; }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--fondo); margin: 0; padding: 0; color: #32325d; }
+        .hidden { display: none !important; }
+        header { background: var(--rosa-fuerte); color: white; padding: 15px; text-align: center; font-weight: bold; }
+        .container { padding: 15px; max-width: 600px; margin: auto; }
+        .card { background: white; border-radius: 15px; padding: 20px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); margin-bottom: 20px; }
+        input, textarea, select { width: 100%; padding: 12px; margin-top: 8px; border-radius: 10px; border: 1px solid #dee2e6; box-sizing: border-box; font-size: 16px; }
+        button { width: 100%; padding: 14px; margin-top: 15px; border-radius: 10px; border: none; font-weight: bold; cursor: pointer; }
+        .btn-save { background: var(--rosa-fuerte); color: white; }
+        .btn-ready { background: var(--verde); color: white; }
+        .btn-del { background: #fff5f5; color: var(--rojo); font-size: 11px; margin-top: 10px; border: 1px solid var(--rojo); }
+        .order-item { border-left: 6px solid var(--rosa); background: white; padding: 15px; border-radius: 10px; margin-bottom: 15px; position: relative; }
+        .price-info { background: #f1f3f9; padding: 10px; border-radius: 8px; margin-top: 10px; }
+        .deuda { color: var(--rojo); font-weight: bold; }
+        img { width: 100%; border-radius: 10px; margin-top: 10px; max-height: 250px; object-fit: cover; }
+        .total-box { background: var(--verde); color: white; padding: 15px; border-radius: 12px; text-align: center; font-size: 1.2rem; font-weight: bold; margin-bottom: 15px; }
+        .user-badge { background: #eee; padding: 5px 10px; border-radius: 20px; font-size: 12px; display: inline-block; margin-bottom: 10px; }
+    </style>
+</head>
+<body>
+
+<div id="loginSection" class="container" style="margin-top: 80px;">
+    <div class="card" style="text-align: center;">
+        <h2 style="color: var(--rosa-fuerte);">🍰 Pastelería Sofi</h2>
+        <p>Inicie sesión para continuar</p>
+        <input type="text" id="userLog" placeholder="Nombre de usuario">
+        <input type="password" id="passLog" placeholder="Contraseña">
+        <button class="btn-save" onclick="checkLogin()">Entrar al Sistema</button>
+    </div>
+</div>
+
+<div id="mainContent" class="hidden">
+    <header>Pastelería Sofi - Panel de Control</header>
+    
+    <div class="container">
+        <div id="userInfo" class="user-badge"></div>
+
+        <div class="card">
+            <h3 style="margin:0">➕ Nuevo Pedido</h3>
+            <form id="orderForm">
+                <input type="text" id="cliente" placeholder="Nombre del Cliente" required>
+                <input type="tel" id="tel" placeholder="Teléfono / WhatsApp">
+                <input type="text" id="dir" placeholder="Dirección">
+                <textarea id="detalles" placeholder="Sabor, decoración, tamaño..." rows="3" required></textarea>
+                
+                <div style="display:flex; gap:10px">
+                    <div style="flex:1"><small>Valor $</small><input type="number" id="valorTotal" required oninput="calcDeuda()"></div>
+                    <div style="flex:1"><small>Abono $</small><input type="number" id="abono" oninput="calcDeuda()"></div>
+                </div>
+                <p id="deudaTxt" style="font-size: 12px; color: var(--rojo); margin: 5px 0;"></p>
+
+                <div style="display:flex; gap:10px">
+                    <div style="flex:1"><small>Entrega:</small><input type="date" id="fOut" required></div>
+                </div>
+
+                <small style="display:block; margin-top:10px">Foto de referencia:</small>
+                <input type="file" id="foto" accept="image/*">
+                
+                <button type="submit" class="btn-save">GUARDAR PEDIDO</button>
+            </form>
+        </div>
+
+        <div class="total-box">Ventas Totales: <span id="sumaTotal">$ 0</span></div>
+
+        <h3>📋 Pedidos Pendientes</h3>
+        <div id="listaPendientes"></div>
+
+        <h3>✅ Pedidos Listos</h3>
+        <div id="listaListos"></div>
+
+        <button onclick="location.reload()" style="background:#888; color:white; font-size:12px; margin-top:30px">Cerrar Sesión</button>
+    </div>
+</div>
+
+<script>
+    let pedidos = JSON.parse(localStorage.getItem('pedidosSofiLocal')) || [];
+    let usuarioActual = ""; // Para saber quién entró
+
+    function checkLogin() {
+        const u = document.getElementById('userLog').value;
+        const p = document.getElementById('passLog').value;
+
+        if(u === 'pasteleriasofi' && p === '1111543246') {
+            usuarioActual = "dueño";
+            iniciarApp("Bienvenido, Dueño (Acceso Total)");
+        } else if(u === 'usuario' && p === '123456789') {
+            usuarioActual = "trabajadora";
+            iniciarApp("Modo Trabajadora (Solo lectura/creación)");
+        } else {
+            alert("Credenciales incorrectas");
+        }
+    }
+
+    function iniciarApp(mensaje) {
+        document.getElementById('loginSection').classList.add('hidden');
+        document.getElementById('mainContent').classList.remove('hidden');
+        document.getElementById('userInfo').innerText = mensaje;
+        render();
+    }
+
+    function calcDeuda() {
+        const v = parseFloat(document.getElementById('valorTotal').value) || 0;
+        const a = parseFloat(document.getElementById('abono').value) || 0;
+        document.getElementById('deudaTxt').innerText = `Faltan: $${(v - a).toLocaleString()}`;
+    }
+
+    document.getElementById('orderForm').onsubmit = function(e) {
+        e.preventDefault();
+        const file = document.getElementById('foto').files[0];
+        const reader = new FileReader();
+
+        const guardar = (img64) => {
+            const v = parseFloat(document.getElementById('valorTotal').value);
+            const a = parseFloat(document.getElementById('abono').value) || 0;
+            const nuevo = {
+                id: Date.now(),
+                cliente: document.getElementById('cliente').value,
+                tel: document.getElementById('tel').value,
+                dir: document.getElementById('dir').value,
+                detalle: document.getElementById('detalles').value,
+                valor: v,
+                abono: a,
+                deuda: v - a,
+                fOut: document.getElementById('fOut').value,
+                foto: img64,
+                estado: 'pendiente'
+            };
+            pedidos.push(nuevo);
+            saveLocal();
+            this.reset();
+            document.getElementById('deudaTxt').innerText = "";
+        };
+
+        if(file) {
+            reader.onload = () => {
+                const img = new Image();
+                img.src = reader.result;
+                img.onload = () => {
+                    const canvas = document.createElement('canvas');
+                    const scale = 500 / img.width;
+                    canvas.width = 500;
+                    canvas.height = img.height * scale;
+                    canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+                    guardar(canvas.toDataURL('image/jpeg', 0.7));
+                }
+            };
+            reader.readAsDataURL(file);
+        } else { guardar(null); }
+    };
+
+    function render() {
+        const pend = document.getElementById('listaPendientes');
+        const list = document.getElementById('listaListos');
+        let total = 0;
+        pend.innerHTML = ''; list.innerHTML = '';
+
+        pedidos.forEach(p => {
+            // Lógica del botón eliminar: solo si es dueño
+            const btnEliminar = (usuarioActual === "dueño") 
+                ? `<button class="btn-del" onclick="eliminar(${p.id})">Eliminar Permanente</button>` 
+                : '';
+
+            const html = `
+                <div class="order-item ${p.estado === 'listo' ? 'completado' : ''}">
+                    <strong>👤 ${p.cliente}</strong><br>
+                    <small>📞 ${p.tel} | 📍 ${p.dir}</small>
+                    <p>📝 ${p.detalle}</p>
+                    <p>📅 Entrega: <strong>${p.fOut}</strong></p>
+                    <div class="price-info">
+                        Total: $${p.valor.toLocaleString()} | 
+                        ${p.abono > 0 ? `Abonó: $${p.abono.toLocaleString()} | <span class="deuda">Debe: $${p.deuda.toLocaleString()}</span>` : 'Pagado'}
+                    </div>
+                    ${p.foto ? `<img src="${p.foto}">` : ''}
+                    ${p.estado === 'pendiente' ? `<button class="btn-ready" onclick="marcarListo(${p.id})">MARCAR LISTO ✔️</button>` : ''}
+                    ${btnEliminar}
+                </div>`;
+
+            if(p.estado === 'pendiente') pend.innerHTML += html;
+            else { list.innerHTML += html; total += p.valor; }
+        });
+        document.getElementById('sumaTotal').innerText = `$ ${total.toLocaleString()}`;
+    }
+
+    function marcarListo(id) {
+        const idx = pedidos.findIndex(p => p.id === id);
+        pedidos[idx].estado = 'listo';
+        saveLocal();
+    }
+
+    function eliminar(id) {
+        if(confirm("¿Seguro que quieres borrar este pedido?")) {
+            pedidos = pedidos.filter(p => p.id !== id);
+            saveLocal();
+        }
+    }
+
+    function saveLocal() {
+        localStorage.setItem('pedidosSofiLocal', JSON.stringify(pedidos));
+        render();
+    }
+</script>
+</body>
+</html>
